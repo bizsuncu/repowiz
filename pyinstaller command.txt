@@ -1,0 +1,1 @@
+pyinstaller --onedir --noconsole --icon=repowiz.ico --add-data "templates;templates" --add-data "_99_manual;_99_manual" source\repowiz.py
