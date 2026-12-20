@@ -573,4 +573,15 @@ def push_line_down(hwp):
     print(f"   실패: {fail_count}개")
     print("=" * 60)
 
-    return fail_count == 0
+    # 2단계(pushLineAdjust)가 같은 기준(원래 페이지·페이지 시작)을
+    # 쓰도록 넘겨준다. 140% 적용으로 커서 줄이 앞 페이지로 올라가도
+    # 2단계가 엉뚱한 페이지를 기준으로 잡지 않게 하기 위함이다.
+    # (예전처럼 성공 여부만 필요하면 bool(결과)로 쓰면 된다)
+    if fail_count:
+        return None
+
+    return {
+        "page": current_page,
+        "list": start_list,
+        "para": start_para,
+    }

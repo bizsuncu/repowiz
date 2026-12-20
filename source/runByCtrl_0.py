@@ -13,6 +13,8 @@ from _04_box.importTitleBox import import_title_box_at
 
 from _07_pageSetup.applyBasicPaper import apply_basic_paper
 from _02_outline.outlineNumber import _format_one_para
+# '규정 문서 작성' 유형을 쓰면 일반 문단은 조문 서식(조·항·호·목)으로 처리한다
+from _02_outline_ruleDoc.ruleDocFormat import is_rule_doc_active, RuleDocContext, format_rule_para
 
 from _00_common.constants import COLOR_NAMES
 
@@ -128,6 +130,9 @@ def run_keyword_by_0(hwp):
 
     changed = 0
     para = start_para
+
+    # 규정 문서 유형이면 조문 서식으로 처리한다(앞 문단은 읽지 않음 — 블록 안의 '부칙'만 기억)
+    rule_ctx = RuleDocContext() if is_rule_doc_active() else None
 
     # 번호박스가 표를 삽입하면 문단 수가 바뀔 수 있어 while 로 순회
     while para <= end_para:
@@ -373,7 +378,10 @@ def run_keyword_by_0(hwp):
 
         # +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         # 3) 일반 마커 문단 처리
-        if _format_one_para(hwp, list_id, para, line, orig_list_id, orig_para):
+        if rule_ctx is not None:            # 규정 문서: 제○조·①·1.·가. 첫머리를 보고 조문 서식
+            if format_rule_para(hwp, list_id, para, line, rule_ctx):
+                changed += 1
+        elif _format_one_para(hwp, list_id, para, line, orig_list_id, orig_para):
             changed += 1
         para += 1
 

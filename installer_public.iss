@@ -5,7 +5,7 @@
 ;   담는 폴더: dist\public\repowiz\   (build.py public 의 빌드 결과)
 
 #ifndef AppVer
-  #define AppVer "1.0"
+  #define AppVer "1.1"
 #endif
 #if !FileExists(AddBackslash(SourcePath) + "dist\public\repowiz\repowiz.exe")
   #error 빌드 결과(dist\public\repowiz\repowiz.exe)가 없습니다. 먼저 "build.py public" 로 빌드하세요.

@@ -18,7 +18,6 @@ pullLineUp.py가 실행된 후,
 
 3. 현재 커서 줄이 이전 페이지로 이동하면 즉시 종료한다.
 """
-from logging import DEBUG
 
 # ============================================================
 # 설정
@@ -288,9 +287,15 @@ def _get_previous_page_start(
 # 메인 기능
 # ============================================================
 
-def adjust_line_to_previous_page(hwp):
+def adjust_line_to_previous_page(hwp, base=None):
     """
     현재 커서가 있는 줄을 이전 페이지로 당긴다.
+
+    base: pullLineUp.pull_line_to_prev_page() 가 돌려준 기준
+          {"page": 원래 페이지, "list": .., "para": 이전 페이지 시작 문단}
+          있으면 페이지·시작 위치를 다시 계산하지 않고 그대로 쓴다.
+          (1단계에서 커서 줄이 이미 올라가 페이지 번호가 바뀌었어도
+           블록이 이전의 이전 페이지부터 잡히지 않게)
 
     줄 간격을
     160 → 155 → 150 → 145 → 140
@@ -336,6 +341,10 @@ def adjust_line_to_previous_page(hwp):
     if original_page is None:
         return False
 
+    # 1단계가 넘겨준 기준이 있으면 그 페이지를 원래 페이지로 쓴다
+    if base:
+        original_page = base["page"]
+
     print()
     print("=" * 60)
     print("📌 이전 페이지 밀어넣기 자동 조정 시작")
@@ -365,10 +374,22 @@ def adjust_line_to_previous_page(hwp):
     # 이전 페이지 시작 위치
     # ========================================================
 
-    start_pos = _get_previous_page_start(
-        hwp,
-        original_page
-    )
+    if base:
+
+        start_pos = (base["list"], base["para"], 0)
+
+        print(
+            f"   📍 이전 페이지 시작(1단계 기준): "
+            f"list={start_pos[0]}, "
+            f"para={start_pos[1]}"
+        )
+
+    else:
+
+        start_pos = _get_previous_page_start(
+            hwp,
+            original_page
+        )
 
     if start_pos is None:
 

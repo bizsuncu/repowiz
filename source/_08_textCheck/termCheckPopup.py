@@ -51,6 +51,8 @@
 #                 · 표 합계·소계·비율·증감 (tableSumCheck)
 #   "calc_ai" : 문장 속 계산 — AI가 식으로 바꾸고 파이썬이 계산 (calcScanner, 시험 기능)
 #               "calc" 가 켜져 있을 때만 돈다.
+#   "rule_doc" : 규정 문서 검사 — 조·항·호·목 번호 순서, 조 제목, 인용 띄어쓰기, 없는 조 인용
+#                (_02_outline_ruleDoc/ruleDocCheck.py, "지금 바로 검사"에서만)
 #   "public_lang" : 공공언어 바로 쓰기 — 국립국어원 자료 기반 별도 사전
 #                   (publicLangDict — termScanner 안에서, "지금 바로 검사"에서만)
 #     "pl_error" / "pl_context" / "pl_expr" / "pl_purify"
@@ -199,7 +201,7 @@ _state = {
     "root": None,
     "get_hwp": None,
     "mode": MODE_TERM,      # (예전 API 호환용) 검사 종류
-    "checks": {"term": True, "typo": False, "calc": False, "calc_ai": False,
+    "checks": {"term": True, "typo": False, "calc": False, "calc_ai": False, "rule_doc": False,
                # 공공언어 바로 쓰기 — 기본으로 켬. 검사 범위는 '꼭 고칠 것'
                # (오류·확인 필요만, 권고 2가지는 끔)이 기본.
                "public_lang": True, "pl_error": True, "pl_context": True,
@@ -448,7 +450,7 @@ def _apply_wraplength(content, canvas_width):
 
 _KIND_LABEL = {"term": "용어", "typo": "오타·맞춤법", "date": "날짜·요일",
                "calc": "계산", "table": "표 합계", "calc_ai": "계산·확인 필요",
-               "public_lang": "공공언어"}
+               "public_lang": "공공언어", "rule_doc": "규정"}
 
 
 def _render_findings(content, findings, on_jump=None):
@@ -991,7 +993,7 @@ def get_interval_ms():
     return _state["interval_ms"]
 
 
-CHECK_NAMES = ("term", "typo", "calc", "calc_ai",
+CHECK_NAMES = ("term", "typo", "calc", "calc_ai", "rule_doc",
                "public_lang", "pl_error", "pl_context", "pl_expr", "pl_purify")
 
 # 공공언어 처리 등급 체크 이름 → publicLangDict 사전의 grade 값
@@ -1009,7 +1011,7 @@ def _public_grades(checks):
 
 
 def set_check(name, on):
-    """검사 종류 하나를 켜거나 끈다: "term" / "typo" / "calc" / "calc_ai" /
+    """검사 종류 하나를 켜거나 끈다: "term" / "typo" / "calc" / "calc_ai" / "rule_doc" /
     "public_lang" / "pl_error" / "pl_context" / "pl_expr" / "pl_purify"."""
 
     if name not in CHECK_NAMES:
@@ -1126,6 +1128,14 @@ def check_now(on_done=None, on_progress=None):
             public_lang=use_public, public_grades=_public_grades(checks),
         ) or []
 
+    # 규정 문서 — 조·항·호·목 번호와 형식(글자는 고치지 않음)
+    if checks.get("rule_doc"):
+        try:
+            from _02_outline_ruleDoc import ruleDocCheck
+            term_findings += ruleDocCheck.scan(hwp)
+        except Exception as e:
+            print(f"⚠️ 규정 문서 검사 중 오류(무시하고 계속): {e}")
+
     # 표 합계 — 표를 하나씩 읽는다(커서는 원래 자리로 돌아온다).
     if checks["calc"]:
         try:
@@ -1197,4 +1207,4 @@ def check_now(on_done=None, on_progress=None):
         _show_findings(root, findings)
         finish(True, findings, error)
 
-    root.after(200, poll)
+    root.after(200, poll)

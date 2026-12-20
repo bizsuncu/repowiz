@@ -14,6 +14,9 @@ paraStyle.py — 문단 서식 유형(ㅁ·ㅇ·-·* 문단의 기호·글꼴·�
       이름 바꾸기·삭제·가져오기·내보내기.
     - 지금 고른 유형 이름: %APPDATA%\\RepoWiz\\paraStyle_active.txt (다시 켜도 유지)
 
+'규정 문서 작성' 유형은 "kind": "ruleDoc" 과 조문 서식 "rule" 을 더 가진다
+(값의 뜻은 _02_outline_ruleDoc/ruleDocStyle.py). 이 유형을 쓰면 Ctrl+0 이 조문 서식을 입힌다.
+
 처음 실행할 때, 예전 설정 창(settings.txt)에 저장된 글꼴·글자색이 기본값과 다르면
 "내 설정" 유형을 만들어 그것을 고른 상태로 시작한다(쓰던 설정이 사라지지 않게).
 
@@ -50,6 +53,9 @@ import copy
 import json
 import os
 import re
+
+# '규정 문서 작성' 유형(조·항·호·목) — 서식값은 _02_outline_ruleDoc/ruleDocStyle.py 가 정한다
+from _02_outline_ruleDoc import ruleDocStyle
 
 # 문단 종류: (key, 화면 표시)
 LEVELS = (
@@ -157,7 +163,26 @@ BUILTIN_STYLES = [
     _style("AI친화 문서용", ("휴먼명조", 15), ("휴먼명조", 15), ("휴먼명조", 15), ("맑은 고딕", 12), "ㅇ",
            box_mode="border"),
 ]
+
+
+
+def _rule_doc_style():
+    """'규정 문서 작성' 기본 유형 — 조문 서식(rule)을 쓰고, levels·boxes 는 보고서 기본값을 그대로 둔다
+    (다른 모듈이 get_setting 으로 ㅁ 문단 글꼴 등을 읽어도 깨지지 않게)."""
+    s = copy.deepcopy(BUILTIN_STYLES[0])
+    s["name"] = ruleDocStyle.BUILTIN_NAME
+    s["kind"] = ruleDocStyle.RULE_DOC_KIND
+    s["rule"] = ruleDocStyle.default_rule()
+    return s
+
+
+BUILTIN_STYLES.append(_rule_doc_style())
 DEFAULT_STYLE_NAME = BUILTIN_STYLES[0]["name"]
+
+
+def is_rule_doc(style):
+    """'규정 문서 작성' 계열 유형인지(복제한 사용자 유형 포함)."""
+    return bool(style) and style.get("kind") == ruleDocStyle.RULE_DOC_KIND
 
 # 예전 settings.txt 의 key → (구역, 종류, 항목)
 LEGACY_KEYS = {
@@ -266,6 +291,11 @@ def _normalize(data, name=None):
             dst["bg"] = "#" + raw_bg.strip().lstrip("#").upper()
         elif not dst.get("bg"):
             dst["bg"] = BG_COLOR_DEFAULT
+
+    # 규정 문서 유형이면 조문 서식(rule)을 함께 둔다
+    if (data or {}).get("kind") == ruleDocStyle.RULE_DOC_KIND:
+        out["kind"] = ruleDocStyle.RULE_DOC_KIND
+        out["rule"] = ruleDocStyle.normalize_rule((data or {}).get("rule"))
     return out
 
 
@@ -529,4 +559,4 @@ def _migrate_once():
 def level_color(lv):
     """문단 수준(levels[...]) 의 글자색. '적용 안 함'(color_on False)이면 None —
     Ctrl+0 때 글자색은 건드리지 않고 문단에 이미 있는 색을 그대로 둔다."""
-    return lv.get("color") if lv.get("color_on", True) else None
+    return lv.get("color") if lv.get("color_on", True) else None

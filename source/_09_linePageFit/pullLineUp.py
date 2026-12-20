@@ -834,3 +834,13 @@ def pull_line_to_prev_page(hwp):
         f"   실패: {fail_count}개"
     )
     print("=" * 60)
+
+    # 2단계(pullLineAdjust)가 같은 기준(원래 페이지·이전 페이지 시작)을
+    # 쓰도록 넘겨준다. 1단계만으로 커서 줄이 이미 이전 페이지로 올라가도
+    # 2단계가 페이지를 다시 읽어 한 페이지 더 앞(이전의 이전 페이지)부터
+    # 블록을 잡는 일이 없게 하기 위함이다.
+    return {
+        "page": current_page,
+        "list": start_list,
+        "para": start_para,
+    }

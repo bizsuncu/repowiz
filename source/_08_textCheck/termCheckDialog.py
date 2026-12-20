@@ -116,6 +116,15 @@ else:
     NO_DICT_MSG = ("일반 용어 사전이 없습니다.\n'사전 열기'로 사전 파일(term_rules.csv)을 "
                    "확인하거나 프로그램을 다시 설치해 주세요.")
 NO_DICT_DATE_ONLY = "\n\n사전을 받기 전까지는 날짜·요일만 검사합니다."
+RULE_DOC_HELP = (
+    "규칙·훈령·예규처럼 조문으로 쓴 문서를 검사합니다(글자는 고치지 않음).\n"
+    "· 번호 순서: 편·장·절·관, 조(제3조의2 포함), 항 ①②, 호 1., 목 가., 1), 가)\n"
+    "· 조 번호 다음 괄호 제목이 없는 조\n"
+    "· 항이 하나뿐인데 ①을 붙인 경우, 한 조의 항이 5개를 넘는 경우\n"
+    "· 한 문단에 단서('다만,')와 후단('이 경우')이 함께 있는 경우\n"
+    "· 인용 띄어쓰기: '제3조 제1항' → '제3조제1항'\n"
+    "· 이 문서에 없는 조를 인용한 경우(「○○법」 제3조처럼 다른 법령은 제외)\n"
+    "조문(제○조)이 없는 문서는 건너뜁니다.")
 CSV_SAVE_HINT = "엑셀에서 고친 뒤 CSV 형식 그대로 저장하면 다음 검사부터 반영됩니다."
 
 
@@ -313,7 +322,8 @@ def open_term_check_dialog():
     saved = tcp.get_checks()
     check_vars = {name: tk.BooleanVar(value=saved.get(name, False)) for name in tcp.CHECK_NAMES}
 
-    def _checkbox(parent, name, label, desc=None, indent=0, bold=False, help_key=None, beta=False):
+    def _checkbox(parent, name, label, desc=None, indent=0, bold=False, help_key=None, beta=False,
+                  help_text=None):
         row = tk.Frame(parent, bg=CARD_BG)
         row.pack(fill="x", padx=(indent, 0), pady=(0, 6))
         line = tk.Frame(row, bg=CARD_BG)            # 체크박스 + '?' 아이콘 한 줄
@@ -327,8 +337,8 @@ def open_term_check_dialog():
             highlightthickness=0,
         )
         cb.pack(side="left")
-        if help_key:
-            help_icon(line, HELP_TEXTS[help_key], bg=CARD_BG).pack(side="left", padx=(4, 0))
+        if help_key or help_text:
+            help_icon(line, help_text or HELP_TEXTS[help_key], bg=CARD_BG).pack(side="left", padx=(4, 0))
         if beta:                                     # 시험 중인 검사 — 항목 옆에 작게 표시
             tk.Label(line, text="시험 중", font=(FONT_NAME_KR, 8, "bold"), bg=BETA_BG, fg=BETA_FG,
                      padx=6, pady=0).pack(side="left", padx=(6, 0))
@@ -376,6 +386,9 @@ def open_term_check_dialog():
         calc_ai_cb, calc_ai_desc = _checkbox(
             kinds, "calc_ai", "AI 계산식 검사",
             "AI가 문맥을 통해 계산식을 확인합니다.", indent=24, help_key="calc_ai", beta=True)
+    _checkbox(kinds, "rule_doc", "규정 문서 검사",
+              "조·항·호·목 번호 순서 · 조 제목 · 인용 띄어쓰기 · 없는 조 인용", bold=True,
+              help_text=RULE_DOC_HELP)
     on_scope(_current_scope())          # 저장값이 섞여 있으면(예: 등급 하나만) 정리해 둔다
 
     def _sync_sub_checks():
@@ -431,6 +444,7 @@ def open_term_check_dialog():
         n_term, n_date, n_typo = count("term"), count("date"), count("typo")
         n_calc = count("calc", "table", "calc_ai")
         n_pl = count("public_lang")
+        n_rule = count("rule_doc")
 
         if not connected:
             status_label.config(text="⚠ 한글에 연결되어 있지 않습니다.", fg=ERR_FG)
@@ -445,6 +459,7 @@ def open_term_check_dialog():
                     f"계산 {n_calc}" if n_calc else "",
                     f"오타 {n_typo}" if n_typo else "",
                     f"공공언어 {n_pl}" if n_pl else "",
+                    f"규정 {n_rule}" if n_rule else "",
                 ) if part
             )
             status_label.config(

@@ -212,10 +212,12 @@ def open_font_settings():
 
     왼쪽: 유형 목록(기본 제공 / 사용 중 꼬리표)
     오른쪽: 고른 유형의 제목박스·번호박스와 ㅁ·ㅇ·-·* 문단의 글꼴·크기·색 (+ 미리보기)
+            — '규정 문서 작성' 계열이면 조·항·호·목 서식 화면(ruleDocPanel)으로 바뀐다
     기본 제공 유형은 고칠 수 없고, [복제]해서 내 유형으로 고쳐 쓴다."""
     global _settings_win
     import paraStyle as ps
     from tkinter import simpledialog
+    from _02_outline_ruleDoc.ruleDocPanel import RuleDocPanel   # '규정 문서 작성' 편집 화면
 
     try:
         from _00_common.constants import NUMBER_BOX_COLOR
@@ -232,7 +234,8 @@ def open_font_settings():
     win.configure(bg=BG)
     win.resizable(False, False)
 
-    state = {"name": ps.get_active_name(), "dirty": False, "loading": False, "names": []}
+    state = {"name": ps.get_active_name(), "dirty": False, "loading": False, "names": [],
+             "rule_doc": False}      # rule_doc: 지금 고른 유형이 '규정 문서 작성' 계열인지
 
     sym_labels = [label for _, label in ps.IEUNG_SYMBOLS]
     sym_by_label = {label: value for value, label in ps.IEUNG_SYMBOLS}
@@ -256,8 +259,10 @@ def open_font_settings():
     htxt.pack(side="left")
     tk.Label(htxt, text="문단 서식 유형", font=(UI_FONT, 14, "bold"), fg=LABEL_FG,
              bg=CARD_BG).pack(anchor="w")
-    tk.Label(htxt, text="제목박스·번호박스와 1., ㅁ, ㅇ, -, * 문단에 쓸 글꼴·크기·색 설정",
-             font=(UI_FONT, 9), fg=SUB_FG, bg=CARD_BG).pack(anchor="w", pady=(2, 0))
+    header_sub = tk.Label(htxt, text="", font=(UI_FONT, 9), fg=SUB_FG, bg=CARD_BG)
+    header_sub.pack(anchor="w", pady=(2, 0))
+    HEADER_REPORT = "제목박스·번호박스와 1., ㅁ, ㅇ, -, * 문단에 쓸 글꼴·크기·색 설정"
+    HEADER_RULE = "규정 문서(편·장·절, 조·항·호·목, 부칙)의 글꼴·크기·정렬·들여쓰기 설정"
     active_box = tk.Frame(hin, bg=CARD_BG)
     active_box.pack(side="right")
     tk.Label(active_box, text="지금 사용 중", font=(UI_FONT, 8), fg=SUB_FG,
@@ -288,6 +293,10 @@ def open_font_settings():
     title_label = tk.Label(title_row, text="", font=(UI_FONT, 15, "bold"), fg=LABEL_FG, bg=BG)
     title_label.pack(side="left")
     lock_chip = _chip(title_row, "", WARN_FG, WARN_BG, size=9, padx=10, pady=3)
+
+    # 보고서 유형(제목박스·번호박스 + 문단) 화면과 규정 문서 화면 — 고른 유형에 따라 하나만 보인다
+    report_frame = tk.Frame(right, bg=BG)
+    report_frame.pack(fill="x")
 
     def card(parent, title, caption):
         c = tk.Frame(parent, bg=CARD_BG, highlightbackground=BORDER, highlightthickness=1)
@@ -349,7 +358,7 @@ def open_font_settings():
         return sw
 
     # ── 카드 ①: 제목박스·번호박스 ──
-    box_card, box_head, box_cap, box_grid = card(right, "제목박스 · 번호박스", "")
+    box_card, box_head, box_cap, box_grid = card(report_frame, "제목박스 · 번호박스", "")
 
     # 방식 고르기(세그먼트 버튼)
     seg = tk.Frame(box_head, bg=BORDER, padx=1, pady=1)
@@ -472,7 +481,7 @@ def open_font_settings():
     mode_var.trace_add("write", on_mode_change)
 
     # ── 카드 ②: 문단 ──
-    _, _, _, para_grid = card(right, "문단", "(사용법) 키워드 입력 + 내용 입력 + Ctrl+0")
+    _, _, _, para_grid = card(report_frame, "문단", "(사용법) 키워드 입력 + 내용 입력 + Ctrl+0")
     col_header(para_grid, ("키워드", "기호", "글꼴", "크기", "글자색", "앞 칸", "미리보기"))
     level_chips = {"number": "1. / 2. …", "mieum": "ㅁ / ㅁ1 / ㅁ1.", "ieung": "ㅇ / ㅇ1 / ㅇ1.", "dash": "-", "asterisk": "*"}
     fixed_symbols = {"number": "1.", "mieum": "□", "dash": "-", "asterisk": "*"}
@@ -560,6 +569,33 @@ def open_font_settings():
         for v in ("font", "size"):
             row[v].trace_add("write", lambda *_: update_previews())
         rows[key] = row
+
+    # ── 규정 문서 작성 화면(처음에는 숨겨 둠) ──
+    rule_panel = RuleDocPanel(right, mark_dirty=lambda: mark_dirty())
+
+    def show_kind(rule_doc):
+        """고른 유형에 맞는 화면만 보이게 한다."""
+        state["rule_doc"] = rule_doc
+        header_sub.config(text=HEADER_RULE if rule_doc else HEADER_REPORT)
+        if rule_doc:
+            report_frame.pack_forget()
+            rule_panel.pack(fill="x")
+        else:
+            rule_panel.pack_forget()
+            report_frame.pack(fill="x")
+        keep_on_screen()
+
+    def keep_on_screen():
+        """화면 종류가 바뀌어 창 높이가 달라져도 창 아래가 모니터 밖으로 나가지 않게 올린다."""
+        try:
+            win.update_idletasks()
+            h = win.winfo_reqheight()
+            x, y = win.winfo_x(), win.winfo_y()
+            bottom_limit = win.winfo_screenheight() - 48          # 작업표시줄 정도 남김
+            if y + h > bottom_limit:
+                win.geometry(f"+{x}+{max(0, bottom_limit - h)}")
+        except tk.TclError:
+            pass
 
     # ── 미리보기 ──
     def _pv_font(row, cap=13):
@@ -754,6 +790,8 @@ def open_font_settings():
             tags = []
             if name == active:
                 tags.append(_chip(item, "사용 중", OK_FG, OK_BG))
+            if ps.is_rule_doc(ps.get_style(name)):
+                tags.append(_chip(item, "규정", ACCENT_DARK, ACCENT_SOFT))
             for t in reversed(tags):              # 꼬리표를 먼저 오른쪽에 — 이름이 길어도 안 가려짐
                 t.pack(side="right", padx=(0, 8))
             lfont = (UI_FONT, 10, "bold" if selected else "normal")
@@ -836,6 +874,11 @@ def open_font_settings():
             row["color_on"].set(row["color_on"].get())   # 꼬리표·견본·커서 다시 그리기
         for b in (rename_btn, delete_btn):
             b.config(state="disabled" if builtin else "normal")
+        rule_doc = ps.is_rule_doc(style)
+        if rule_doc:
+            rule_panel.load(style.get("rule"))
+            rule_panel.set_editable(not builtin)
+        show_kind(rule_doc)
         state["loading"] = False
         state["dirty"] = False
         on_mode_change()          # 세그먼트·안내문·배경 버튼 상태 맞추기
@@ -880,6 +923,9 @@ def open_font_settings():
             style["boxes"][key] = {"font": font, "size": size, "color": row["color"].get(),
                                    "bg": row["bg"].get() or ps.BG_COLOR_DEFAULT,
                                    "bg_on": bool(row["bg_on"].get())}
+        if state["rule_doc"]:                       # 규정 문서 유형은 조문 서식도 함께 저장
+            style["kind"] = "ruleDoc"
+            style["rule"] = rule_panel.collect()
         return style
 
     def save_current(quiet=False):
@@ -994,6 +1040,13 @@ def open_font_settings():
             return
         refresh_list(state["name"])
         print(f"✅ 문단 서식 유형 사용: {state['name']}")
+        if state["rule_doc"]:
+            messagebox.showinfo(
+                "규정 문서 작성",
+                "이제 Ctrl+0 은 규정 문서 서식을 입힙니다.\n"
+                "(제3조, ①, 1., 가. 등 문단 첫머리를 보고 판단)\n\n"
+                "보고서(ㅁ·ㅇ·- 문단)로 돌아가려면 보고서 유형을 '이 유형 사용'으로 고르세요.",
+                parent=win)
 
     def on_save():
         if ps.is_builtin(state["name"]) or not state["dirty"]:

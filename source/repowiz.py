@@ -32,11 +32,15 @@ from _09_linePageFit.pushLineAdjust import adjust_line_to_bottom
 from _03_table.tableBorderToggle import apply_style as apply_border_style, LINE_STYLES, ALL_KEYS as BORDER_KEYS
 
 from _99_manual.manual import open_manual
+from _13_version.versionDialog import open_version_dialog
 from settings import open_font_settings
 
 from _08_textCheck.termCheckPopup import start_term_checker, _foreground_state, _FG_OTHER, _FG_SELF
 from _08_textCheck.termCheckDialog import open_term_check_dialog
 from _40_callAPI.usageLog import send_start_log
+# Ctrl+Alt 메뉴 — 한글에서 Ctrl+Alt 를 함께 눌렀다 떼면 커서 자리에 명령 메뉴
+from _11_blockMenu.ctrlTap import CtrlTapWatcher
+from _11_blockMenu.blockMenu import open_block_menu
 # from _06_hwpx.hwpProcessWatcher import start_hwp_process_watch   # 한글이 2개 이상 실행되면 안내
 
 
@@ -87,6 +91,7 @@ hotkey_symbol_flag = threading.Event()
 hotkey_tighten_flag = threading.Event()
 hotkey_up_flag = threading.Event()
 hotkey_down_flag = threading.Event()
+block_menu_flag = threading.Event()      # Ctrl+Alt 를 눌렀다 뗌 → 명령 메뉴
 # 표 테두리 스타일 적용용: (모디파이어, 방향키) 조합마다 플래그 하나.
 # 예: ("1","4") = "1 + num 4" = 왼쪽 테두리를 LINE_STYLES["1"] 스타일로.
 border_style_flags = {
@@ -182,6 +187,10 @@ def main():
         keyboard.add_hotkey(f"{mod} + num {key}",
                             only_when_hwp_front(_make_border_style_handler(mod, key)))
 
+    # Ctrl+Alt 를 함께 눌렀다 떼면(다른 키·마우스 없이) 명령 메뉴 — 한글이 앞에 있을 때만
+    ctrl_tap = CtrlTapWatcher(on_tap=only_when_hwp_front(block_menu_flag.set))
+    ctrl_tap.start()
+
     def act_connect_hwp():
         """메뉴 '한글 연결' 클릭 시 — 이번엔 실패하면 팝업으로 알려준다."""
         hwp = connect_hwp(silent=False)
@@ -211,6 +220,7 @@ def main():
         "number_box": lambda: require_hwp(lambda h: open_box_picker_from_menu(h, tab=0)),
         "box": lambda: require_hwp(lambda h: open_box_picker_from_menu(h, tab=1)),
         "title_box": lambda: require_hwp(lambda h: open_box_picker_from_menu(h, tab=2)),
+        "version_log": lambda: require_hwp(open_version_dialog),     # 도구 → 버전기록
         "typo_check": lambda: not_ready("미지정"),
     }
 
@@ -274,27 +284,34 @@ def main():
                     # 1단계:
                     # 이전 페이지 시작부터 현재 커서까지
                     # 기본 문단 서식 적용
-                    pull_line_to_prev_page(hwp)
+                    base = pull_line_to_prev_page(hwp)
 
                     # 2단계:
                     # 현재 커서 줄을 이전 페이지로 당기기 위해
-                    # 줄간격/문단 위 간격을 단계적으로 감소
-                    adjust_line_to_previous_page(hwp)
+                    # 줄간격을 단계적으로 감소
+                    # (1단계의 기준 페이지·시작 문단을 그대로 넘긴다)
+                    if base:
+                        adjust_line_to_previous_page(hwp, base)
                 if hotkey_down_flag.is_set():
                     hotkey_down_flag.clear()
                     # 1단계:
                     # 현재 페이지 시작부터 현재 커서까지
                     # 기본 문단 서식 적용
-                    push_line_down(hwp)
+                    base = push_line_down(hwp)
 
                     # 2단계:
-                    # 현재 커서 줄을 이전 페이지로 당기기 위해
-                    # 줄간격/문단 위 간격을 단계적으로 감소
-                    adjust_line_to_bottom(hwp)
+                    # 현재 커서 줄을 현재 페이지 맨 아래로 밀기 위해
+                    # 줄간격을 단계적으로 증가
+                    # (1단계의 기준 페이지·시작 문단을 그대로 넘긴다)
+                    if base:
+                        adjust_line_to_bottom(hwp, base)
                 for (mod, key), flag in border_style_flags.items():
                     if flag.is_set():
                         flag.clear()
                         apply_border_style(hwp, mod, key)
+                if block_menu_flag.is_set():      # Ctrl+Alt 를 눌렀다 뗌 → 커서 자리에 명령 메뉴
+                    block_menu_flag.clear()
+                    open_block_menu(root, hwp)
 
             else:
                 # 한글이 연결 안 된 상태에서 핫키를 누르면 플래그만 비우고 안내
@@ -302,7 +319,7 @@ def main():
                 for flag in list(border_style_flags.values()) + [
                     hotkey0_flag, hotkey1_flag, hotkey10_flag, hotkey11_flag,
                     hotkey_symbol_flag, hotkey_tighten_flag,
-                    hotkey_up_flag, hotkey_down_flag,
+                    hotkey_up_flag, hotkey_down_flag, block_menu_flag,
                 ]:
                     if flag.is_set():
                         flag.clear()

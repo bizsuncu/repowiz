@@ -261,6 +261,8 @@ def build_bar(cb):
             ("제목박스", cb["title_box"]),
         ])),
         ("-", None),
+        ("버전기록", cb["version_log"]),
+        ("-", None),
         ("사용자 템플릿 설정", cb.get("user_templates") or _open_user_template_dialog),
     ])
     add_button("폰트", cb["font_settings"])

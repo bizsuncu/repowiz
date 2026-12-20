@@ -228,9 +228,13 @@ def _get_page_start(hwp, page_no):
 # 메인 기능 (2단계)
 # ============================================================
 
-def adjust_line_to_bottom(hwp):
+def adjust_line_to_bottom(hwp, base=None):
     """
     커서가 있는 줄을 커서가 있는 페이지의 맨 아래로 밀어낸다.
+
+    base: pushLineDown.push_line_down() 이 돌려준 기준
+          {"page": 원래 페이지, "list": .., "para": 페이지 시작 문단}
+          있으면 페이지·시작 위치를 다시 계산하지 않고 그대로 쓴다.
 
     줄 간격을
     140 → 142 → 144 → ... → 160
@@ -264,6 +268,10 @@ def adjust_line_to_bottom(hwp):
     if original_page is None:
         return False
 
+    # 1단계가 넘겨준 기준이 있으면 그 페이지를 원래 페이지로 쓴다
+    if base:
+        original_page = base["page"]
+
     print()
     print("=" * 60)
     print("📌 페이지 맨 아래로 밀어내기 자동 조정 시작")
@@ -279,7 +287,14 @@ def adjust_line_to_bottom(hwp):
     # 현재 페이지의 맨 처음 위치
     # ========================================================
 
-    start_pos = _get_page_start(hwp, original_page)
+    if base:
+        start_pos = (base["list"], base["para"], 0)
+        print(
+            f"   📍 페이지 맨 처음(1단계 기준): "
+            f"list={start_pos[0]}, para={start_pos[1]}"
+        )
+    else:
+        start_pos = _get_page_start(hwp, original_page)
 
     if start_pos is None:
         _restore_cursor(hwp, cursor_pos)
