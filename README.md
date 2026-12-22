@@ -5,6 +5,9 @@
 문서 한 줄에 `ㅁ 추진 배경`, `_1 추진계획`, `표1 3*4` 같은 키워드를 쓰고 **Ctrl+0**을 누르면, 정해 둔 문단 서식·제목박스·표로 바뀝니다. 공문서 보고서를 쓸 때 반복되는 서식 작업을 줄이는 것이 목적입니다.
 
 ---
+## 라이선스 변경 안내 (26.12.22.)
+- RepoWiz의 라이선스를 MIT에서 **GNU GPL v3(또는 이후 버전)**로 변경했습니다. 자세한 내용은 아래 [라이선스](#라이선스)를 참고하세요.
+
 ## 업데이트 안내 (26.12.20.)
 1. 법규정 작성 기능 신규 추가
    - 폰트에서 '규정 문서 작성'을 선택합니다. 조문을 작성 후 ctrl+0을 누르면 자동으로 서식이 적용됩니다.
@@ -150,17 +153,42 @@ KIND_OF_RELEASE = "public_release"
 
 ## 라이선스
 
-이 프로젝트는 [MIT 라이선스](LICENSE)로 배포됩니다.
-
-누구나 자유롭게 사용·복사·수정·배포(상업적 이용 포함)할 수 있으며, 복사본이나 주요 부분에 저작권 표시와 라이선스 문구를 함께 넣어야 합니다. 이 프로그램은 "있는 그대로" 제공되며, 사용으로 생긴 문제에 대해 만든이는 책임을 지지 않습니다.
+RepoWiz는 [GNU 일반 공중 사용 허가서(GPL) 버전 3](LICENSE) 또는 (선택에 따라) 그 이후 버전으로 배포됩니다.
+(SPDX: `GPL-3.0-or-later`)
 
 ```
-Copyright (c) 2026 SUNCU
+RepoWiz - 한글(HWP) 보고서 서식 도우미
+Copyright (C) 2026 SUNCU
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 ```
+
+### 쉽게 말하면
+
+- **사용**: 누구나 개인·업무·상업 목적으로 자유롭게 쓸 수 있습니다.
+- **수정**: 소스를 고쳐 쓰는 것도 자유입니다. 고친 것을 남에게 주지 않고 혼자(또는 내부에서) 쓰기만 한다면 공개할 의무는 없습니다.
+- **배포**: RepoWiz나 RepoWiz를 고친 프로그램을 다른 사람에게 배포할 때는
+  - 같은 GPL v3(또는 이후 버전) 조건으로 배포해야 하고,
+  - 받는 사람이 **전체 소스코드**를 얻을 수 있게 해야 하며,
+  - 저작권 표시와 이 라이선스 문구를 그대로 두어야 합니다.
+- **비공개 제품에 포함 불가**: RepoWiz 코드를 소스를 공개하지 않는 프로그램에 넣어 배포할 수 없습니다.
+- **보증 없음**: 이 프로그램은 "있는 그대로" 제공되며, 사용으로 생긴 문제에 대해 만든이는 책임을 지지 않습니다.
+
+> 정확한 조건은 [LICENSE](LICENSE) 원문(영문)을 따릅니다.
+>
+> 라이선스 변경일(26.12.22.) 이전에 MIT 라이선스로 배포된 버전은, 이미 받은 사람에게는 MIT 조건이 그대로 적용됩니다. 변경일 이후 배포하는 버전부터 GPL v3가 적용됩니다.
 
 ### 사용한 오픈소스
 
-RepoWiz는 아래 오픈소스를 사용합니다. 각 라이선스는 해당 프로젝트를 따릅니다.
+RepoWiz는 아래 오픈소스를 사용합니다. 각 라이선스는 해당 프로젝트를 따르며, 모두 GPL v3와 함께 배포할 수 있는 라이선스입니다.
 
 | 패키지 | 용도 | 라이선스 |
 |---|---|---|
@@ -172,8 +200,8 @@ RepoWiz는 아래 오픈소스를 사용합니다. 각 라이선스는 해당 �
 | [requests](https://github.com/psf/requests) | HTTP 통신 | Apache-2.0 |
 | [PyInstaller](https://github.com/pyinstaller/pyinstaller) | 실행 파일 빌드 | GPL-2.0 (부트로더 예외 — 빌드 결과물 배포 허용) |
 
-- pyhwpx 패키지에 함께 들어 있는 한글 보안 승인 모듈(`FilePathCheckerModule.dll`)은 한글과컴퓨터의 파일이며 MIT 라이선스 대상이 아닙니다. 이 저장소에는 포함하지 않습니다.
-- 한컴오피스 한글은 한글과컴퓨터의 상용 소프트웨어입니다. RepoWiz를 쓰려면 정품 한글이 설치되어 있어야 합니다.
+- pyhwpx 패키지에 함께 들어 있는 한글 보안 승인 모듈(`FilePathCheckerModule.dll`)은 한글과컴퓨터의 파일이며 GPL 라이선스 대상이 아닙니다. 이 저장소와 공개판 설치 파일에는 포함하지 않습니다.
+- RepoWiz는 한컴오피스 한글을 COM 자동화로 호출할 뿐, 한글 프로그램의 코드를 포함하지 않습니다. 한컴오피스 한글은 한글과컴퓨터의 상용 소프트웨어이며, RepoWiz를 쓰려면 정품 한글이 설치되어 있어야 합니다.
 - "한글", "한컴오피스"는 한글과컴퓨터의 상표입니다. RepoWiz는 한글과컴퓨터와 관련이 없는 개인 프로젝트입니다.
 
 ---
