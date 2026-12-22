@@ -297,6 +297,8 @@ BORDER = "#C9CED6"
 HOVER = "#EAF1FE"
 FG = "#1F2937"
 SUB_FG = "#6B7280"
+DISABLED_FG = "#9CA3AF"          # 누를 수 없는 항목 글자
+NOTE_FG = "#B45309"              # 그 옆 안내 글자
 SCOPE_FG = "#1D4ED8"             # 구역 제목(어절·줄·문단·표·빈 줄)
 SCOPE_BG = "#EEF3FC"
 SCOPE_BAR = "#2563EB"
@@ -333,7 +335,9 @@ def _force_foreground(hwnd):
 
 
 class _Dropdown:
-    """entries: [("scope", 글자) | ("group", 글자) | ("item", 글자, 값, 들여쓰기) | ("sep",)]"""
+    """entries: [("scope", 글자) | ("group", 글자) | ("item", 글자, 값, 들여쓰기)
+                | ("note", 글자, 안내) | ("sep",)]
+       note: 흐린 글씨 + 작은 회색 안내. 누를 수 없고 ↑↓ 로도 고르지 않는다."""
 
     def __init__(self, root, pos, entries, on_pick, on_close, hwp_hwnd=None):
         self.root, self.on_pick, self.on_close = root, on_pick, on_close
@@ -363,6 +367,13 @@ class _Dropdown:
                 tk.Frame(band, bg=SCOPE_BAR, width=4).pack(side="left", fill="y")
                 tk.Label(band, text=e[1], font=("맑은 고딕", 10, "bold"), fg=SCOPE_FG, bg=SCOPE_BG,
                          anchor="w", padx=10, pady=4).pack(side="left", fill="x", expand=True)
+            elif kind == "note":                        # 누를 수 없는 안내 줄
+                row = tk.Frame(body, bg=BG)
+                row.pack(fill="x")
+                tk.Label(row, text=e[1], font=("맑은 고딕", 10), fg=DISABLED_FG, bg=BG,
+                         anchor="w", padx=16, pady=4).pack(side="left")
+                tk.Label(row, text=e[2], font=("맑은 고딕", 9), fg=NOTE_FG, bg=BG,
+                         anchor="w").pack(side="left", padx=(0, 12))
             elif kind == "group":                       # 묶음 제목: 굵게 + ▾
                 tk.Label(body, text="▾ " + e[1], font=("맑은 고딕", 10, "bold"), fg=GROUP_FG, bg=BG,
                          anchor="w", padx=16, pady=3).pack(fill="x", pady=(2, 0))
@@ -467,7 +478,9 @@ def _entries(items):
             out.append(("scope", SCOPE_TITLES.get(cmd["scope"], "")))
             last_scope = cmd["scope"]
         choices = plan.get("choices") if isinstance(plan, dict) else None
-        if choices:
+        if isinstance(plan, dict) and plan.get("disabled"):
+            out.append(("note", label, plan.get("note", "")))
+        elif choices:
             out.append(("group", label))
             for sub_label, sub_plan in choices[:MAX_CHOICES]:
                 out.append(("item", sub_label, (cmd, sub_plan), 1))

@@ -5,7 +5,7 @@ versionStore.py — 버전기록의 '저장 규칙' 부분 (한글·tkinter 와 
 
 ━━ 저장 위치 ━━
     문서가  D:\\업무\\보고서_v3.hwpx  이면
-    D:\\업무\\.repowiz 이력 관리 폴더\\           ← 문서와 같은 폴더에 하나 (HISTORY_ROOT)
+    D:\\업무\\.(repowiz) 문서 버전 관리 폴더\\           ← 문서와 같은 폴더에 하나 (HISTORY_ROOT)
         보고서\\                              ← 문서별 폴더: 제목에서 버전 표시(_v3)를 뺀 이름
             보고서_v1.0.hwpx
             보고서_v1.1.hwpx
@@ -46,7 +46,7 @@ import shutil
 import uuid
 from datetime import datetime
 
-HISTORY_ROOT = ".repowiz 이력 관리 폴더"  # 문서 옆에 만드는 이력 폴더 이름(앞의 점: 탐색기 이름순 정렬 시 위쪽)
+HISTORY_ROOT = ".(repowiz) 문서 버전 관리 폴더"  # 문서 옆에 만드는 이력 폴더 이름(앞의 점: 탐색기 이름순 정렬 시 위쪽)
 CSV_NAME = "버전기록.csv"
 CSV_HEADER = ["버전", "구분", "저장일시", "기록", "백업파일", "원본파일", "문서ID"]
 FIRST_VERSION = (1, 0)
@@ -91,8 +91,8 @@ def strip_version_mark(stem):
 
 def backup_dir_for(doc_path):
     """문서 경로 → (백업 폴더 경로, 기본 이름).
-    보통은  문서폴더\\.repowiz 이력 관리 폴더\\기본이름  이다.
-    문서가 이미 백업 폴더(이력 관리 폴더 아래, 버전기록.csv 가 있는 폴더) 안에 있으면
+    보통은  문서폴더\\.(repowiz) 문서 버전 관리 폴더\\기본이름  이다.
+    문서가 이미 백업 폴더(버전 관리 폴더 아래, 버전기록.csv 가 있는 폴더) 안에 있으면
     — 백업 파일을 열어 다시 기록하는 경우 — 그 폴더를 그대로 쓴다."""
     doc_dir = os.path.dirname(os.path.abspath(doc_path))
     stem = os.path.splitext(os.path.basename(doc_path))[0]
@@ -231,8 +231,8 @@ def _inside(path, folder):
 
 def _candidate_folders(doc_path, name_folder):
     """문서 ID 로 찾아볼 폴더 (버전기록.csv 가 있는 것만)
-       이름 폴더 → 문서가 있는 폴더 → 이력 관리 폴더의 하위 폴더들
-       → 문서 폴더의 하위 폴더들(이력 관리 폴더 밖으로 옮긴 백업 폴더, 예전 방식 폴더)"""
+       이름 폴더 → 문서가 있는 폴더 → 버전 관리 폴더의 하위 폴더들
+       → 문서 폴더의 하위 폴더들(버전 관리 폴더 밖으로 옮긴 백업 폴더, 예전 방식 폴더)"""
     doc_dir = os.path.dirname(os.path.abspath(doc_path))
     seen, out = set(), []
 

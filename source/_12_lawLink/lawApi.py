@@ -1,12 +1,16 @@
 """
 lawApi.py — 법제처 국가법령정보 OPEN API(open.law.go.kr)로 법령을 찾고 조문을 받아 온다.
 
-    search_law(name)             → [{"mst", "id", "name", "short", "kind", "ef_date", "status"}, …]
+    search_law(name)             → [{"target": "law", "mst", "id", "name", "short", "kind", "ef_date", "status"}, …]
+    search_admrul(name)          → [{"target": "admrul", "mst"(행정규칙일련번호), "name", "kind"(훈령·고시…), …}, …]
+    resolve(ref)                 → ("done", 고른 항목) 또는 ("choose", 후보 목록)   — 법령·행정규칙을 차례로 찾는다
+    fetch(item, jo)              → 법령이면 fetch_article, 행정규칙이면 fetch_admrul
     fetch_article(mst, jo)       → {"law": 법령명, "ef_date": 시행일, "art_ef_date": 조문 시행일,
                                     "lines": [(종류, 글자, 항번호), …]}
     web_url(ref)                 → 브라우저로 열 law.go.kr 주소 (API 없이도 열림)
 
-· OC 값(OPEN API 신청 때 직접 입력한 값)은 소스에 넣지 않고 %APPDATA%\\RepoWiz\\law_api.json 에 둔다.
+· OC 값(OPEN API 신청 때 직접 입력한 값)은 소스에 넣지 않고 %APPDATA%\\RepoWiz\\law_api.json 에
+  Windows DPAPI 로 암호화해 둔다 (같은 PC·같은 윈도우 계정에서만 풀림).
 · 법제처는 신청 때 등록한 IP에서 온 요청만 받는다. 다른 IP면 '사용자 정보 검증에 실패' 응답이 온다.
 · 네트워크 호출은 시간이 걸릴 수 있으니 메인 스레드가 아닌 곳에서 부른다(lawViewer 가 그렇게 한다).
 · 받은 결과는 %APPDATA%\\RepoWiz\\lawcache 에 저장해 두고 다시 쓴다.
@@ -50,17 +54,101 @@ def _conf_path():
     return os.path.join(_app_dir(), "law_api.json")
 
 
-def get_oc():
+# ── OC 암호화 저장 (Windows DPAPI) ─────────────
+# Windows 가 로그인한 사용자 계정의 키로 암호화한다(CryptProtectData).
+#   · 같은 PC·같은 윈도우 계정에서만 풀 수 있다 → 파일을 다른 PC나 다른 계정으로 복사해도 못 읽는다.
+#   · 암호 키를 소스에 둘 필요가 없다 (공개 소스여도 안전).
+#   · 추가 설치(라이브러리) 없이 ctypes 로 Windows 기능을 직접 부른다.
+# 파일 모양: {"oc_dpapi": "<base64>"}
+# 예전처럼 {"oc": "평문"} 으로 저장돼 있으면 처음 읽을 때 암호화해서 다시 저장한다.
+
+_DPAPI_ENTROPY = b"RepoWiz/law_api/OC"   # 추가 구분값 (비밀 아님 — 다른 프로그램 값과 섞이지 않게)
+
+
+def _dpapi(data, encrypt):
+    """DPAPI 암호화/복호화. Windows 가 아니거나 실패하면 None."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class BLOB(ctypes.Structure):
+            _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+        def blob(b):
+            buf = ctypes.create_string_buffer(b, len(b))
+            return BLOB(len(b), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), buf
+
+        crypt32 = ctypes.windll.crypt32
+        kernel32 = ctypes.windll.kernel32
+        src, _keep1 = blob(data)
+        ent, _keep2 = blob(_DPAPI_ENTROPY)
+        out = BLOB()
+        CRYPTPROTECT_UI_FORBIDDEN = 0x01
+        fn = crypt32.CryptProtectData if encrypt else crypt32.CryptUnprotectData
+        if encrypt:
+            ok = fn(ctypes.byref(src), "RepoWiz OC", ctypes.byref(ent), None, None,
+                    CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(out))
+        else:
+            ok = fn(ctypes.byref(src), None, ctypes.byref(ent), None, None,
+                    CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(out))
+        if not ok:
+            return None
+        try:
+            return ctypes.string_at(out.pbData, out.cbData)
+        finally:
+            kernel32.LocalFree(out.pbData)
+    except Exception:
+        return None
+
+
+def _read_conf():
     try:
         with open(_conf_path(), encoding="utf-8") as f:
-            return (json.load(f).get("oc") or "").strip()
+            return json.load(f) or {}
     except Exception:
-        return ""
+        return {}
+
+
+def get_oc():
+    """저장된 OC 를 풀어서 돌려준다. 없거나 풀 수 없으면 ''."""
+    import base64
+    conf = _read_conf()
+    enc = conf.get("oc_dpapi")
+    if enc:
+        try:
+            raw = _dpapi(base64.b64decode(enc), encrypt=False)
+        except Exception:
+            raw = None
+        # 다른 PC·다른 계정에서 만든 파일이면 풀리지 않는다 → 다시 입력받게 '' 를 돌려준다
+        return raw.decode("utf-8").strip() if raw else ""
+
+    plain = (conf.get("oc") or "").strip()      # 예전 평문 저장 → 암호화해서 다시 저장
+    if plain:
+        try:
+            set_oc(plain)
+        except Exception:
+            pass
+    return plain
 
 
 def set_oc(oc):
-    with open(_conf_path(), "w", encoding="utf-8") as f:
-        json.dump({"oc": (oc or "").strip()}, f, ensure_ascii=False)
+    """OC 를 DPAPI 로 암호화해 저장한다.
+    Windows 가 아닌 환경(개발·시험용)에서만 평문으로 저장한다."""
+    import base64
+    oc = (oc or "").strip()
+    enc = _dpapi(oc.encode("utf-8"), encrypt=True) if oc else None
+    if enc:
+        data = {"oc_dpapi": base64.b64encode(enc).decode("ascii")}
+    elif os.name != "nt":
+        data = {"oc": oc}
+    else:
+        raise LawApiError("OC 값을 암호화하지 못해 저장하지 않았습니다.", "auth")
+    tmp = _conf_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, _conf_path())
 
 
 def _cache_dir():
@@ -155,6 +243,7 @@ def search_law(name):
     out = []
     for law in root.iter("law"):
         item = {
+            "target": "law",
             "mst": _t(law, "법령일련번호"),
             "id": _t(law, "법령ID"),
             "name": _t(law, "법령명한글"),
@@ -224,7 +313,10 @@ def parse_article(root, jo=None):
     lines = []
     for unit in root.iter("조문단위"):
         if _t(unit, "조문여부") not in ("", "조문"):
-            continue                                   # 편·장·절 제목 등
+            # 편·장·절 제목: 조문 하나만 볼 때는 빼고, 법령 전체를 볼 때는 제목 줄로 넣는다
+            if want_jo is None and _t(unit, "조문내용"):
+                lines.append(("chapter", _t(unit, "조문내용"), None))
+            continue
         if want_jo is not None:
             try:
                 no = int(_t(unit, "조문번호") or -1)
@@ -296,8 +388,145 @@ def fetch_article(mst, jo=None):
     return data
 
 
+# ─────────────────────────────────────────────
+# 행정규칙 (훈령·예규·고시·공고·지침·기타)
+#   목록: lawSearch.do?target=admrul (nw=1 현행)   본문: lawService.do?target=admrul&ID=행정규칙일련번호
+#   본문은 법령과 달리 조문이 '조문내용' 글자 덩어리로 온다(항·호가 따로 나뉘어 있지 않음).
+# ─────────────────────────────────────────────
+
+def search_admrul(name):
+    """행정규칙명으로 찾기. 현행만 (요청에 nw=1, 결과의 현행연혁구분도 '현행'인 것만)."""
+    key = "sa_" + hashlib.md5(name.encode("utf-8")).hexdigest()
+    cached = _cache_get(key, SEARCH_CACHE_SEC)
+    if cached is not None:
+        return cached
+
+    root, _ = _get("lawSearch.do", {"target": "admrul", "query": name, "nw": "1", "display": "50"})
+    out = []
+    for el in root.iter("admrul"):
+        status = _t(el, "현행연혁구분") or _t(el, "현행연혁코드")
+        item = {
+            "target": "admrul",
+            "mst": _t(el, "행정규칙일련번호"),
+            "id": _t(el, "행정규칙ID"),
+            "name": _t(el, "행정규칙명"),
+            "short": "",
+            "kind": _t(el, "행정규칙종류"),
+            "ef_date": _t(el, "시행일자"),
+            "org": _t(el, "소관부처명"),
+            # 구분 값이 비어 있으면 nw=1(현행) 요청 결과이므로 현행으로 본다
+            "status": status or "현행",
+        }
+        if item["mst"] and item["status"] == "현행":
+            out.append(item)
+    _cache_put(key, out)
+    return out
+
+
+def _adm_lines(text, hang_from=None):
+    """조문내용 글자 덩어리 → [(종류, 글자, 항번호)]. 줄 머리로 항(①)·호(1.)·목(가.)을 가린다."""
+    import re
+    lines = []
+    hn = hang_from
+    for raw in (text or "").splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        m = re.match(r"^(제\s*\d+\s*조(?:\s*의\s*\d+)?\s*(?:\([^)]*\))?)\s*(.*)$", s)
+        if m and not lines:                          # 첫 줄: 조 제목 (뒤에 ① 이 붙어 오면 나눈다)
+            lines.append(("title", m.group(1), None))
+            s = m.group(2).strip()
+            if not s:
+                continue
+        if s[0] in _CIRCLED:
+            hn = _CIRCLED.index(s[0]) + 1
+            lines.append(("hang", s, hn))
+        elif re.match(r"^\d+\.\s", s) or re.match(r"^\d+\.$", s):
+            lines.append(("ho", s, hn))
+        elif re.match(r"^[가-하]\.\s", s):
+            lines.append(("mok", s, hn))
+        else:
+            lines.append(("hang" if not lines or lines[-1][0] == "title" else lines[-1][0], s, hn))
+    return lines
+
+
+def parse_admrul(root, jo=None):
+    """행정규칙 본문 응답 → {"law", "ef_date", "lines"}. jo='000500' 이면 제5조만."""
+    import re
+    name = ""
+    ef = ""
+    for el in root.iter("행정규칙명"):
+        name = (el.text or "").strip()
+        break
+    for el in root.iter("시행일자"):
+        ef = (el.text or "").strip()
+        break
+
+    texts = [(el.text or "").strip() for el in root.iter("조문내용") if (el.text or "").strip()]
+    if jo:
+        n, br = int(jo[:4]), int(jo[4:])
+        pat = re.compile(r"^\s*제\s*%d\s*조" % n + (r"\s*의\s*%d(?!\d)" % br if br else r"(?!\s*의\s*\d)"))
+        hit = next((x for x in texts if pat.match(x)), None)
+        lines = _adm_lines(hit) if hit else []
+    else:
+        lines = []
+        for x in texts:
+            lines.extend(_adm_lines(x))
+    return {"law": name, "ef_date": ef, "art_ef_date": "", "lines": lines}
+
+
+def fetch_admrul(seq, jo=None):
+    """행정규칙일련번호(seq)의 조문(jo) 또는 전체."""
+    key = f"aa_{seq}_{jo or 'all'}"
+    cached = _cache_get(key, ARTICLE_CACHE_SEC)
+    if cached is not None:
+        cached["lines"] = [tuple(x) for x in cached["lines"]]
+        return cached
+
+    root, raw = _get("lawService.do", {"target": "admrul", "ID": seq})
+    data = parse_admrul(root, jo)
+    if not data["lines"]:
+        p = _dump_raw(raw)
+        raise LawApiError("해당 조문을 찾지 못했습니다." + (f"\n(응답 저장: {p})" if p else ""),
+                          "notfound")
+    _cache_put(key, data)
+    return data
+
+
+# ─────────────────────────────────────────────
+# 법령 + 행정규칙 함께 찾기
+# ─────────────────────────────────────────────
+
+def resolve(ref):
+    """이름이 똑같은 현행 법령·행정규칙을 찾는다.
+    ref['hint'] 가 'admrul'(지침·고시·세칙 …)이면 행정규칙부터, 아니면 법령부터 찾고,
+    똑같은 이름이 없으면 다른 쪽도 찾아본다.
+    반환: ("done", 항목) | ("choose", 후보 목록)."""
+    order = [search_admrul, search_law] if ref.get("hint") == "admrul" else [search_law, search_admrul]
+    pool = []
+    for fn in order:
+        results = fn(ref["name"])
+        hit = pick_law(ref["name"], results)
+        if hit is not None:
+            return "done", hit
+        pool.extend(results)
+    if not pool:
+        raise LawApiError(f"'{ref['name']}' 법령·행정규칙을 찾지 못했습니다.", "notfound")
+    return "choose", pool
+
+
+def fetch(item, jo=None):
+    if item.get("target") == "admrul":
+        return fetch_admrul(item["mst"], jo)
+    return fetch_article(item["mst"], jo)
+
+
 def web_url(ref):
-    """law.go.kr 웹 주소: https://www.law.go.kr/법령/근로기준법/제23조 (OC·IP 등록 없이 열림)."""
+    """law.go.kr 웹 주소 (OC·IP 등록 없이 열림)
+        법령    : https://www.law.go.kr/법령/근로기준법/제23조
+        행정규칙: https://www.law.go.kr/행정규칙/공공데이터관리지침"""
+    if ref.get("target") == "admrul":
+        return "https://www.law.go.kr" + urllib.parse.quote("/행정규칙/" + ref["name"].replace(" ", ""))
     path = "/법령/" + ref["name"]
     if ref.get("jo"):
         path += f"/제{ref['jo']}조"
